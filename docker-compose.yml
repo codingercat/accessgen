@@ -1,0 +1,54 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: accessgen
+      POSTGRES_PASSWORD: accessgen_secret
+      POSTGRES_DB: accessgen
+    ports: ["5432:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: accessgen
+      MINIO_ROOT_PASSWORD: accessgen_secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio_data:/data]
+
+  backend:
+    build: { context: ./backend, dockerfile: Dockerfile }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://accessgen:accessgen_secret@postgres:5432/accessgen
+      JWT_SECRET: change-me-in-production
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: accessgen
+      MINIO_SECRET_KEY: accessgen_secret
+      MINIO_BUCKET: accessgen-files
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    ports: ["8000:8000"]
+    depends_on: [postgres, minio]
+    volumes: [./backend:/app]
+
+  frontend:
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    restart: unless-stopped
+    environment:
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: change-me-in-production
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      BACKEND_URL: http://backend:8000
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  postgres_data:
+  minio_data:
