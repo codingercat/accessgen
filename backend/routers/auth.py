@@ -45,8 +45,8 @@ async def signup(body: SignupRequest, db: AsyncSession = Depends(get_db)):
     )
     db.add(user)
     await db.flush()
-    token = create_access_token(str(user.id), user.role.value)
-    return TokenOut(access_token=token, user=UserOut(id=str(user.id), email=user.email, name=user.name, role=user.role.value, is_active=user.is_active))
+    token = create_access_token(str(user.id), user.role)
+    return TokenOut(access_token=token, user=UserOut(id=str(user.id), email=user.email, name=user.name, role=user.role, is_active=user.is_active))
 
 @router.post("/login", response_model=TokenOut)
 async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
@@ -56,9 +56,9 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account deactivated")
-    token = create_access_token(str(user.id), user.role.value)
-    return TokenOut(access_token=token, user=UserOut(id=str(user.id), email=user.email, name=user.name, role=user.role.value, is_active=user.is_active))
+    token = create_access_token(str(user.id), user.role)
+    return TokenOut(access_token=token, user=UserOut(id=str(user.id), email=user.email, name=user.name, role=user.role, is_active=user.is_active))
 
 @router.get("/me", response_model=UserOut)
 async def me(current_user: User = Depends(get_current_user)):
-    return UserOut(id=str(current_user.id), email=current_user.email, name=current_user.name, role=current_user.role.value, is_active=current_user.is_active)
+    return UserOut(id=str(current_user.id), email=current_user.email, name=current_user.name, role=current_user.role, is_active=current_user.is_active)
